@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ejercicio 2 - Raíces</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="estilos.css" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+<div class="container mt-4">
+  <h1 class="text-center mb-3">Ejercicio 2 — Raíces</h1>
+  <p class="lead text-center"><strong>f(x) = x² - 4x + 3</strong></p>
+
+  <div class="row mb-3">
+    <div class="col-md-4">
+      <label class="form-label">x min</label>
+      <input id="xmin" class="form-control" type="number" value="0" step="any">
+    </div>
+    <div class="col-md-4">
+      <label class="form-label">x max</label>
+      <input id="xmax" class="form-control" type="number" value="5" step="any">
+    </div>
+    <div class="col-md-4">
+      <label class="form-label">Tolerancia</label>
+      <input id="tol" class="form-control" type="number" value="1e-8" step="any">
+    </div>
+  </div>
+
+  <div class="mb-3">
+    <button class="btn btn-primary" onclick="ejecutarComparativa()">Ejecutar comparativa</button>
+    <button class="btn btn-secondary" onclick="resetAll()">Reset</button>
+  </div>
+
+  <hr>
+  <div class="row">
+    <div class="col-md-6">
+      <h5>Tabla Bisección</h5>
+      <div class="table-scroll border p-2"><table id="tablaBiseccion" class="table table-sm"></table></div>
+    </div>
+    <div class="col-md-6">
+      <h5>Tabla Newton-Raphson</h5>
+      <div class="table-scroll border p-2"><table id="tablaNewton" class="table table-sm"></table></div>
+    </div>
+  </div>
+
+  <div class="row mt-3">
+    <div class="col-md-6">
+      <h5>Tabla Secante</h5>
+      <div class="table-scroll border p-2"><table id="tablaSecante" class="table table-sm"></table></div>
+    </div>
+    <div class="col-md-6">
+      <h5>Métricas de eficiencia</h5>
+      <div id="metrics" class="border p-2"></div>
+    </div>
+  </div>
+
+  <canvas id="chartErrors" height="200" class="mt-3"></canvas>
+  <hr>
+  <h2>Gráfica de la función y raíces</h2>
+  <canvas id="graficaFuncion" height="120"></canvas>
+
+  <p class="mt-3"><em>Nota:</em> Las tablas se pueden copiar manualmente a Excel.</p>
+</div>
+
+<script>
+// Función y derivada
+function f(x){ return x*x - 4*x + 3; }
+function df(x){ return 2*x - 4; }
+
+// Métodos
+function bisection(a,b,tol,maxIter){const rows=[];let fa=f(a),fb=f(b);if(fa*fb>0)return{err:'f(a) y f(b) mismo signo',rows};for(let i=0;i<maxIter;i++){const c=(a+b)/2,fc=f(c);rows.push({iter:i+1,a:a,b:b,c:c,fc:fc,error:Math.abs(fc)});if(Math.abs(fc)<tol)break;if(fa*fc<0){b=c;fb=fc}else{a=c;fa=fc}}return{rows,root:rows[rows.length-1].c}}
+function newton(x0,tol,maxIter){const rows=[];let x=x0;for(let i=0;i<maxIter;i++){const fx=f(x),dfx=df(x),xnew=x-fx/dfx;rows.push({iter:i+1,x:x,fx:fx,xnew:xnew,error:Math.abs(xnew-x)});if(Math.abs(xnew-x)<tol)break;x=xnew}return{rows,root:rows[rows.length-1].xnew}}
+function secant(x0,x1,tol,maxIter){const rows=[];for(let i=0;i<maxIter;i++){const f0=f(x0),f1=f(x1),x2=x1-f1*(x1-x0)/(f1-f0);rows.push({iter:i+1,x0:x0,x1:x1,x2:x2,error:Math.abs(x2-x1)});if(Math.abs(x2-x1)<tol)break;x0=x1;x1=x2}return{rows,root:rows[rows.length-1].x2}}
+function rootPrecise(guess){let x=guess;for(let i=0;i<200;i++){const fx=f(x),dfx=df(x),xnew=x-fx/dfx;if(Math.abs(xnew-x)<1e-14)return xnew;x=xnew}return x}
+
+// Ejecutar
+function ejecutarComparativa(){
+  const xmin=parseFloat(document.getElementById('xmin').value);
+  const xmax=parseFloat(document.getElementById('xmax').value);
+  const tol=parseFloat(document.getElementById('tol').value);
+  const maxIter=60;
+  const xs=[],step=0.1;
+  for(let x=xmin;x<xmax;x+=step)xs.push([x,f(x)]);
+  const brackets=[];
+  for(let i=0;i<xs.length-1;i++)if(xs[i][1]*xs[i+1][1]<=0)brackets.push([xs[i][0],xs[i+1][0]]);
+  if(brackets.length===0){alert('No se encontraron intervalos con cambio de signo.');return;}
+  const tableB=document.getElementById('tablaBiseccion');
+  const tableN=document.getElementById('tablaNewton');
+  const tableS=document.getElementById('tablaSecante');
+  tableB.innerHTML='';tableN.innerHTML='';tableS.innerHTML='';
+  const datasetsErrors=[]; const rootsFound=[]; const metrics=[];
+  for(let k=0;k<brackets.length;k++){
+    const [a,b]=brackets[k];
+    const guess=(a+b)/2; const trueRoot=rootPrecise(guess); rootsFound.push(trueRoot);
+    const bis=bisection(a,b,tol,maxIter);
+    const newt=newton(guess,tol,maxIter);
+    const sec=secant(a,guess,tol,maxIter);
+    let htmlB=`<thead><tr><th>iter</th><th>a</th><th>b</th><th>c</th><th>f(c)</th><th>|f(c)|</th></tr></thead><tbody>`;
+    bis.rows.forEach(r=>{htmlB+=`<tr><td>${r.iter}</td><td>${r.a.toFixed(8)}</td><td>${r.b.toFixed(8)}</td><td>${r.c.toFixed(12)}</td><td>${r.fc.toExponential(3)}</td><td>${r.error.toExponential(3)}</td></tr>`});
+    htmlB+='</tbody>'; tableB.innerHTML+=`<caption>Raíz ${k+1} (intervalo [${a.toFixed(3)},${b.toFixed(3)}])</caption>`+htmlB;
+    let htmlN=`<thead><tr><th>iter</th><th>x</th><th>f(x)</th><th>x_new</th><th>|Δx|</th></tr></thead><tbody>`;
+    newt.rows.forEach(r=>{htmlN+=`<tr><td>${r.iter}</td><td>${r.x.toFixed(12)}</td><td>${r.fx.toExponential(3)}</td><td>${r.xnew.toFixed(12)}</td><td>${r.error.toExponential(3)}</td></tr>`});
+    htmlN+='</tbody>'; tableN.innerHTML+=`<caption>Raíz ${k+1}</caption>`+htmlN;
+    let htmlS=`<thead><tr><th>iter</th><th>x0</th><th>x1</th><th>x2</th><th>|Δx|</th></tr></thead><tbody>`;
+    sec.rows.forEach(r=>{htmlS+=`<tr><td>${r.iter}</td><td>${r.x0.toFixed(12)}</td><td>${r.x1.toFixed(12)}</td><td>${r.x2.toFixed(12)}</td><td>${r.error.toExponential(3)}</td></tr>`});
+    htmlS+='</tbody>'; tableS.innerHTML+=`<caption>Raíz ${k+1}</caption>`+htmlS;
+    metrics.push({raizIndex:k+1,trueRoot:trueRoot,bisection_iters:bis.rows.length,newton_iters:newt.rows.length,secant_iters:sec.rows.length,bisection_last_error:bis.rows[bis.rows.length-1].error,newton_last_error:newt.rows[newt.rows.length-1].error,secant_last_error:sec.rows[sec.rows.length-1].error});
+    datasetsErrors.push({label:`Bisección R${k+1}`,data:bis.rows.map(r=>r.error),borderDash:[5,0]});
+    datasetsErrors.push({label:`Newton R${k+1}`,data:newt.rows.map(r=>r.error),borderDash:[0,0]});
+    datasetsErrors.push({label:`Secante R${k+1}`,data:sec.rows.map(r=>r.error),borderDash:[2,2]});
+  }
+  let mhtml='<ul>';
+  metrics.forEach(mm=>{mhtml+=`<li><strong>Raíz ${mm.raizIndex} ≈ ${mm.trueRoot.toFixed(12)}</strong> — Iteraciones: Bisección ${mm.bisection_iters}, Newton ${mm.newton_iters}, Secante ${mm.secant_iters}. Errores finales: B ${mm.bisection_last_error.toExponential(3)}, N ${mm.newton_last_error.toExponential(3)}, S ${mm.secant_last_error.toExponential(3)}</li>`});
+  mhtml+='</ul>'; document.getElementById('metrics').innerHTML=mhtml;
+
+  const ctx=document.getElementById('chartErrors').getContext('2d'); if(window.errorChart)window.errorChart.destroy();
+  const chDatasets=datasetsErrors.map((d,i)=>({label:d.label,data:d.data.map((v,idx)=>({x:idx+1,y:v})),fill:false,tension:0.2,borderWidth:2}));
+  window.errorChart=new Chart(ctx,{type:'line',data:{datasets:chDatasets},options:{plugins:{legend:{display:true}},scales:{x:{type:'linear',title:{display:true,text:'Iteración'}},y:{type:'logarithmic',title:{display:true,text:'Error'}}}}});
+
+  drawFunctionPlot(rootsFound,xmin,xmax);
+}
+
+function drawFunctionPlot(roots,xmin,xmax){
+  const canvas=document.getElementById('graficaFuncion').getContext('2d'); if(window.funcChart)window.funcChart.destroy();
+  const samples=400,xs=[],ys=[]; for(let i=0;i<=samples;i++){const x=xmin+(xmax-xmin)*i/samples; xs.push(x); ys.push(f(x));}
+  const data={labels:xs,datasets:[{label:'f(x)',data:ys.map((y,i)=>({x:xs[i],y:y})),showLine:true,borderWidth:2,pointRadius:0}]};
+  roots.forEach((r,idx)=>{data.datasets.push({label:`Raíz ${idx+1}`,data:[{x:r,y:0}],pointRadius:6,showLine:false,borderWidth:0})});
+  window.funcChart=new Chart(canvas,{type:'scatter',data:data,options:{scales:{x:{title:{display:true,text:'x'}},y:{title:{display:true,text:'f(x)'}}},plugins:{legend:{display:true}}}});
+}
+
+function resetAll(){document.getElementById('tablaBiseccion').innerHTML='';document.getElementById('tablaNewton').innerHTML='';document.getElementById('tablaSecante').innerHTML='';document.getElementById('metrics').innerHTML='';if(window.errorChart)window.errorChart.destroy();if(window.funcChart)window.funcChart.destroy();}
+</script>
+</body>
+</html>
