@@ -1,0 +1,46 @@
+Python
+
+Cada archivo .py contiene la implementación de los métodos de búsqueda de raíces:
+
+Bisección
+
+Newton–Raphson
+
+Secante
+
+Los programas generan:
+
+Listados iterativos en consola con los valores aproximados.
+
+Gráficos de la función y de la evolución del error para cada técnica.
+
+Todos los scripts funcionan directamente con Python 3 sin modificaciones adicionales.
+
+⚙️ Requisitos en Python
+
+Antes de ejecutar los programas, asegúrate de instalar estas librerías:
+
+pip install numpy matplotlib
+
+
+numpy: se usa para cálculos matemáticos y manejo eficiente de datos.
+matplotlib: permite crear las gráficas de la función y del comportamiento de los métodos.
+
+No se necesitan módulos extra; los archivos pueden correrse en cualquier instalación estándar de Python 3.
+
+▶️ Cómo ejecutar los programas
+
+Abre tu terminal o tu entorno de desarrollo (VS Code, PyCharm, etc.).
+
+Ubícate dentro de la carpeta donde guardaste los scripts.
+
+Corre cualquiera de los ejercicios, por ejemplo:
+
+python ejercicio2.py
+
+
+Al ejecutarlo, verás:
+
+Los pasos de cada método numérico impresos en consola.
+
+Las gráficas correspondientes que muestran la función y la comparación de errores.
